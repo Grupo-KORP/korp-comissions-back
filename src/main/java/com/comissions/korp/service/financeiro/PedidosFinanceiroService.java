@@ -2,6 +2,7 @@ package com.comissions.korp.service.financeiro;
 
 import com.comissions.korp.DTO.HomeFinanceiroDTO.ComissaoPedidoDTO;
 import com.comissions.korp.DTO.HomeFinanceiroDTO.PedidoRecenteDTO;
+import com.comissions.korp.config.CacheConfig;
 import com.comissions.korp.entity.Cliente;
 import com.comissions.korp.entity.ENUM.MetodoPagamento;
 import com.comissions.korp.entity.ENUM.StatusComissao;
@@ -10,6 +11,7 @@ import com.comissions.korp.entity.Pagamento;
 import com.comissions.korp.entity.Parcela;
 import com.comissions.korp.entity.Pedido;
 import com.comissions.korp.repository.FinanceiroRepository;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -40,6 +42,7 @@ public class PedidosFinanceiroService {
         this.financeiroRepository = financeiroRepository;
     }
 
+    @Cacheable(cacheNames = CacheConfig.PAINEL_FINANCEIRO_PEDIDOS, keyGenerator = CacheConfig.CHAVE_PAINEL_FINANCEIRO)
     @Transactional(readOnly = true)
     public Page<PedidoRecenteDTO> buscarPedidos(PeriodoFinanceiro periodo, Pageable pageable) {
         Pageable paginacao = PageRequest.of(
@@ -54,12 +57,12 @@ public class PedidosFinanceiroService {
         Map<Integer, List<Parcela>> parcelasPorPedido = ids.isEmpty()
                 ? Map.of()
                 : financeiroRepository.buscarParcelasDosPedidos(ids).stream()
-                .collect(Collectors.groupingBy(parcela -> parcela.getPagamento().getPedido().getIdPedido()));
+                        .collect(Collectors.groupingBy(parcela -> parcela.getPagamento().getPedido().getIdPedido()));
 
         Map<Integer, BigDecimal> comissaoPorPedido = ids.isEmpty()
                 ? Map.of()
                 : financeiroRepository.somarComissoesPorPedido(ids, StatusComissao.CANCELADA).stream()
-                .collect(Collectors.toMap(ComissaoPedidoDTO::idPedido, ComissaoPedidoDTO::total));
+                        .collect(Collectors.toMap(ComissaoPedidoDTO::idPedido, ComissaoPedidoDTO::total));
 
         return pagina.map(pedido -> criarPedido(
                 pedido,
@@ -91,7 +94,7 @@ public class PedidosFinanceiroService {
         if (parcelas.isEmpty()) {
             return "-";
         }
-        Pagamento pagamento = parcelas.get(0).getPagamento();
+        Pagamento pagamento = parcelas.getFirst().getPagamento();
         Integer total = pagamento.getQuantidadeParcelas();
         if (total != null && total > 1) {
             return "Parcelado " + total + "x";

@@ -8,11 +8,13 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import java.util.List;
+
 /**
- * Invalidação do cache do painel do vendedor (o lado "escrita" do cache-aside).
+ * Invalidação dos caches dos painéis que dependem de pedidos e comissões (lado de escrita do cache-aside).
  *
  * <p>Os métodos que mudam pedidos, itens ou comissões chamam {@link #invalidarAposCommit()}: quando a
- * transação faz commit, todos os painéis guardados são apagados na hora e a próxima leitura recalcula.
+ * transação faz commit, os painéis guardados são apagados na hora e a próxima leitura recalcula.
  * Se a transação for desfeita (rollback), nada é apagado.</p>
  *
  * <p>Por que não {@code @CacheEvict(allEntries = true)}: ele usa {@code Cache.clear()}, que no Redis
@@ -46,16 +48,25 @@ public class PainelVendedorCache {
     }
 
     private void invalidarAgora() {
-        Cache cache = cacheManager.getCache(CacheConfig.PAINEL_VENDEDOR);
-        if (cache == null) {
-            return;
-        }
-        try {
-            cache.invalidate();
-        } catch (RuntimeException erro) {
-            // Redis fora do ar: a gravação já foi feita; o painel antigo expira pelo TTL
-            log.warn("Não foi possível apagar o cache {}; os painéis antigos expiram pelo TTL. Causa: {}",
-                    CacheConfig.PAINEL_VENDEDOR, erro.getMessage());
+        List<String> caches = List.of(
+                CacheConfig.PAINEL_VENDEDOR,
+                CacheConfig.PAINEL_FINANCEIRO_RESUMO,
+                CacheConfig.PAINEL_FINANCEIRO_EVOLUCAO,
+                CacheConfig.PAINEL_FINANCEIRO_RANKING,
+                CacheConfig.PAINEL_FINANCEIRO_PEDIDOS
+        );
+        for (String nomeCache : caches) {
+            Cache cache = cacheManager.getCache(nomeCache);
+            if (cache == null) {
+                continue;
+            }
+            try {
+                cache.invalidate();
+            } catch (RuntimeException erro) {
+                // Redis fora do ar: a gravação já foi feita; o dado antigo expira pelo TTL
+                log.warn("Não foi possível apagar o cache {}; os painéis antigos expiram pelo TTL. Causa: {}",
+                        nomeCache, erro.getMessage());
+            }
         }
     }
 }
