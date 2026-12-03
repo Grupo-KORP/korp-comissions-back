@@ -135,6 +135,7 @@
 	</dependencyManagement>
 
 	<build>
+        <finalName>korp-app</finalName>
 		<plugins>
 			<plugin>
 				<groupId>org.springframework.boot</groupId>

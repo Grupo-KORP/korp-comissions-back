@@ -6,6 +6,7 @@ import com.comissions.korp.entity.Role;
 import com.comissions.korp.entity.Usuario;
 import com.comissions.korp.exception.OperacaoNaoPermitida;
 import com.comissions.korp.exception.RecursoNaoEncontrado;
+import com.comissions.korp.exception.RequisicaoInvalida;
 import com.comissions.korp.exception.UsuarioJaExistente;
 import com.comissions.korp.repository.PedidoRepository;
 import com.comissions.korp.repository.RoleRepository;
@@ -64,8 +65,12 @@ public class UsuarioService {
             throw new UsuarioJaExistente("Já existe um usuário com este telefone: " + requestDTO.getTelefone());
         }
 
+        if (requestDTO.getRole() == null) {
+            throw new RequisicaoInvalida("Informe o perfil do usuário.");
+        }
         Optional<Role> role = roleRepository.findById(requestDTO.getRole());
-        Role roleUsuario = role.get();
+        Role roleUsuario = role.orElseThrow(() ->
+                new RequisicaoInvalida("Perfil de usuário inválido."));
 
         Usuario geradorDeSenha = new Usuario();
         String senhaAleatoria = geradorDeSenha.gerarSenha();
@@ -73,7 +78,6 @@ public class UsuarioService {
         String senhaEncriptada = passwordEncoder.encode(senhaAleatoria);
 
         Usuario usuario = convertToEntity(requestDTO,roleUsuario, senhaEncriptada);
-        usuario.setAtivo(true);
         Usuario usuarioSalvo = usuarioRepository.save(usuario);
         emailService.enviarEmailSenhaProvisoria(usuario, senhaAleatoria);
         return convertToResponseDTO(usuarioSalvo);
@@ -183,6 +187,18 @@ public class UsuarioService {
         ));
     }
 
+    public Page<ListarFinanceirosResponseDTO> listarTodosFinanceiros(String busca, Pageable pageable) {
+        String filtro = (busca != null && !busca.isBlank()) ? busca : null;
+        return usuarioRepository.findFinanceirosComFiltro(filtro, pageable)
+                .map(usuario -> new ListarFinanceirosResponseDTO(
+                        usuario.getIdUsuario(),
+                        usuario.getNome(),
+                        usuario.getEmail(),
+                        usuario.getTelefone(),
+                        usuario.getAtivo()
+                ));
+    }
+
     /**
      * Deleta Usuario por ID
      */
@@ -255,7 +271,9 @@ public class UsuarioService {
         usuario.setSenha(senha);
         usuario.setTelefone(dto.getTelefone());
         usuario.setPrimeiroAcesso(true);
-        usuario.setAtivo(true);
+        usuario.setAtivo(dto.ativoParaAtualizacao() != null
+                ? dto.ativoParaAtualizacao()
+                : true);
         usuario.setExpiracaoToken(null);
         usuario.setToken(null);
         usuario.setPercentualComissao(dto.getPercentualComissao());

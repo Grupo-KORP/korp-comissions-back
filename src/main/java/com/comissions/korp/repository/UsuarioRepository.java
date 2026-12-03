@@ -35,5 +35,17 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Integer> {
             Pageable pageable
     );
 
+    @Query("""
+    SELECT u FROM Usuario u JOIN u.roles r
+    WHERE r.id = 2
+    AND (:busca IS NULL OR
+         LOWER(u.nome)  LIKE LOWER(CONCAT('%', :busca, '%')) OR
+         LOWER(u.email) LIKE LOWER(CONCAT('%', :busca, '%')))
+""")
+    Page<Usuario> findFinanceirosComFiltro(
+            @Param("busca") String busca,
+            Pageable pageable
+    );
+
     Usuario findUsuarioByToken(String token);
 }
