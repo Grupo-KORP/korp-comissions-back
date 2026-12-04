@@ -14,6 +14,7 @@ import com.comissions.korp.entity.ENUM.StatusParcela;
 import com.comissions.korp.entity.Pagamento;
 import com.comissions.korp.entity.Parcela;
 import com.comissions.korp.entity.Pedido;
+import com.comissions.korp.repository.ComissaoRepository;
 import com.comissions.korp.repository.ContatoRepository;
 import com.comissions.korp.repository.EnderecoRepository;
 import com.comissions.korp.repository.ItemPedidoRepository;
@@ -24,7 +25,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.data.domain.Page;
+import com.comissions.korp.DTO.PaginaDTO;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -112,20 +113,20 @@ class HomeVendedorServiceTest {
         assertThat(resumo.tendenciaVendas()).isEqualTo("0%");
         assertThat(resumo.tendenciaLiberadas()).isEqualTo("0%");
         assertThat(painel.parcelasDoPeriodo()).isEmpty();
-        assertThat(painel.linhas()).isEmpty();
+        assertThat(painel.linhas().content()).isEmpty();
     }
 
     @Test
     void buscarPainel_devePaginarPorLinha_contandoVendaEParcelas() {
         prepararDuasVendasComParcelas();
 
-        Page<LinhaPainelDTO> primeira = homeVendedorService.buscarPainel(
+        PaginaDTO<LinhaPainelDTO> primeira = homeVendedorService.buscarPainel(
                 VENDEDOR, 2026, 10, null, FiltroStatusVenda.TODAS, PRIMEIRA_PAGINA).linhas();
 
         // 1 linha de venda (só a feita no período) + 5 parcelas no período = 6 linhas
-        assertThat(primeira.getTotalElements()).isEqualTo(6);
-        assertThat(primeira.getTotalPages()).isEqualTo(2);
-        assertThat(primeira.getContent())
+        assertThat(primeira.totalElements()).isEqualTo(6);
+        assertThat(primeira.totalPages()).isEqualTo(2);
+        assertThat(primeira.content())
                 .extracting(linha -> linha.tipo(), linha -> linha.venda().getIdPedido(),
                         linha -> linha.parcela() == null ? null : linha.parcela().getNumeroParcela())
                 .containsExactly(
@@ -136,12 +137,12 @@ class HomeVendedorServiceTest {
                         org.assertj.core.groups.Tuple.tuple(TipoLinha.PAGAMENTO, 2, 1)
                 );
         // A venda leva todas as parcelas (modal), não só as do período
-        assertThat(primeira.getContent().get(4).venda().getParcelasDaVenda()).hasSize(3);
+        assertThat(primeira.content().get(4).venda().getParcelasDaVenda()).hasSize(3);
 
-        Page<LinhaPainelDTO> segunda = homeVendedorService.buscarPainel(
+        PaginaDTO<LinhaPainelDTO> segunda = homeVendedorService.buscarPainel(
                 VENDEDOR, 2026, 10, null, FiltroStatusVenda.TODAS, PageRequest.of(1, 5)).linhas();
 
-        assertThat(segunda.getContent())
+        assertThat(segunda.content())
                 .extracting(linha -> linha.tipo(), linha -> linha.venda().getIdPedido(), linha -> linha.parcela().getNumeroParcela())
                 .containsExactly(org.assertj.core.groups.Tuple.tuple(TipoLinha.PAGAMENTO, 2, 2));
     }
@@ -160,9 +161,9 @@ class HomeVendedorServiceTest {
                 VENDEDOR, 2026, 10, null, FiltroStatusVenda.VENDAS, PageRequest.of(0, 1));
 
         assertThat(painel.resumo().totalVendas()).isEqualTo(2);
-        assertThat(painel.linhas().getTotalElements()).isEqualTo(2);
-        assertThat(painel.linhas().getTotalPages()).isEqualTo(2);
-        assertThat(painel.linhas().getContent())
+        assertThat(painel.linhas().totalElements()).isEqualTo(2);
+        assertThat(painel.linhas().totalPages()).isEqualTo(2);
+        assertThat(painel.linhas().content())
                 .extracting(LinhaPainelDTO::tipo, linha -> linha.venda().getIdPedido(), LinhaPainelDTO::parcela)
                 .containsExactly(org.assertj.core.groups.Tuple.tuple(TipoLinha.VENDA, 1, null));
         // Pedidos de outros meses que só têm parcela no período não entram na lista de vendas
@@ -185,7 +186,7 @@ class HomeVendedorServiceTest {
                 VENDEDOR, 2026, 11, null, FiltroStatusVenda.PENDENTES, PRIMEIRA_PAGINA);
 
         assertThat(painel.resumo().totalVendas()).isZero();
-        assertThat(painel.linhas().getContent())
+        assertThat(painel.linhas().content())
                 .extracting(LinhaPainelDTO::tipo, linha -> linha.venda().getIdPedido(), linha -> linha.parcela().getNumeroParcela())
                 .containsExactly(org.assertj.core.groups.Tuple.tuple(TipoLinha.PAGAMENTO, 1, 2));
         verify(pedidoRepository).contarVendasDoPeriodo(VENDEDOR, LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30));
@@ -195,11 +196,11 @@ class HomeVendedorServiceTest {
     void buscarPainel_filtroLiberadas_deveListarSoParcelasLiberadasEPagas() {
         prepararDuasVendasComParcelas();
 
-        Page<LinhaPainelDTO> linhas = homeVendedorService.buscarPainel(
+        PaginaDTO<LinhaPainelDTO> linhas = homeVendedorService.buscarPainel(
                 VENDEDOR, 2026, 10, null, FiltroStatusVenda.LIBERADAS, PRIMEIRA_PAGINA).linhas();
 
-        assertThat(linhas.getTotalElements()).isEqualTo(2);
-        assertThat(linhas.getContent())
+        assertThat(linhas.totalElements()).isEqualTo(2);
+        assertThat(linhas.content())
                 .extracting(LinhaPainelDTO::tipo, linha -> linha.venda().getIdPedido(), linha -> linha.parcela().getStatus())
                 .containsExactly(
                         org.assertj.core.groups.Tuple.tuple(TipoLinha.PAGAMENTO, 2, "PAGA"),
@@ -211,18 +212,60 @@ class HomeVendedorServiceTest {
     void buscarPainel_filtroPendentes_deveListarSoParcelasPendentes_paginando() {
         prepararDuasVendasComParcelas();
 
-        Page<LinhaPainelDTO> segunda = homeVendedorService.buscarPainel(
+        PaginaDTO<LinhaPainelDTO> segunda = homeVendedorService.buscarPainel(
                 VENDEDOR, 2026, 10, null, FiltroStatusVenda.PENDENTES, PageRequest.of(1, 2)).linhas();
 
         // 3 parcelas pendentes no período (a de novembro fica de fora), 2 por página
-        assertThat(segunda.getTotalElements()).isEqualTo(3);
-        assertThat(segunda.getTotalPages()).isEqualTo(2);
-        assertThat(segunda.getContent())
+        assertThat(segunda.totalElements()).isEqualTo(3);
+        assertThat(segunda.totalPages()).isEqualTo(2);
+        assertThat(segunda.content())
                 .extracting(LinhaPainelDTO::tipo, linha -> linha.parcela().getNumeroParcela(), linha -> linha.parcela().getStatus())
                 .containsExactly(org.assertj.core.groups.Tuple.tuple(TipoLinha.PAGAMENTO, 3, "PENDENTE"));
     }
 
     /** Venda 1 (feita no período, 3 parcelas pendentes) e venda 2 (mês anterior, 1 paga e 1 liberada no período). */
+    @Test
+    void buscarDetalheVenda_deveTrazerTodosOsProdutosDoPedidoEmOrdemDeInclusao() {
+        Pedido pedido = pedido(40, LocalDate.of(2026, 11, 25));
+        com.comissions.korp.entity.Distribuidor distribuidor = new com.comissions.korp.entity.Distribuidor();
+        distribuidor.setIdDistribuidor(7);
+        pedido.setDistribuidor(distribuidor);
+        pedido.setEntrega("Imediata");
+
+        when(pedidoRepository.existsByIdPedidoAndUsuario_IdUsuario(40, VENDEDOR)).thenReturn(true);
+        when(pedidoRepository.findByIdPedidoAndAtivoTrue(40)).thenReturn(java.util.Optional.of(pedido));
+        when(itemPedidoRepository.findByPedido(pedido)).thenReturn(List.of(itemDetalhe(8, "Teclado"), itemDetalhe(5, "Mouse")));
+
+        var detalhe = homeVendedorService.buscarDetalheVenda(VENDEDOR, 40);
+
+        assertThat(detalhe.getProdutos())
+                .extracting(produto -> produto.getIdItemPedido(), produto -> produto.getDescricao())
+                .containsExactly(
+                        org.assertj.core.groups.Tuple.tuple(5, "Mouse"),
+                        org.assertj.core.groups.Tuple.tuple(8, "Teclado"));
+        // "produto" segue trazendo o primeiro item, por compatibilidade
+        assertThat(detalhe.getProduto().getIdItemPedido()).isEqualTo(5);
+        // Entrega é do pedido inteiro (antes o campo mostrava a data do pedido)
+        assertThat(detalhe.getPedido().getEntrega()).isEqualTo("Imediata");
+        assertThat(detalhe.getProdutos()).allSatisfy(produto -> assertThat(produto.getEntrega()).isEqualTo("Imediata"));
+    }
+
+    private com.comissions.korp.entity.ItemPedido itemDetalhe(Integer id, String nomeProduto) {
+        com.comissions.korp.entity.Produto produto = new com.comissions.korp.entity.Produto();
+        produto.setIdProduto(id * 100);
+        produto.setNome(nomeProduto);
+
+        com.comissions.korp.entity.ItemPedido item = new com.comissions.korp.entity.ItemPedido();
+        item.setIdItemPedido(id);
+        item.setProduto(produto);
+        item.setQuantidade(1);
+        item.setVlrUnitDistr(new BigDecimal("10.00"));
+        item.setVlrTotalDistr(new BigDecimal("10.00"));
+        item.setVlrUnitCliente(new BigDecimal("12.00"));
+        item.setVlrTotalCliente(new BigDecimal("12.00"));
+        return item;
+    }
+
     private void prepararDuasVendasComParcelas() {
         Pedido vendaDoPeriodo = pedido(1, LocalDate.of(2026, 10, 10));
         Pedido vendaDoMesAnterior = pedido(2, LocalDate.of(2026, 9, 5));
@@ -253,12 +296,15 @@ class HomeVendedorServiceTest {
                 .thenReturn(List.of(
                         new ResumoStatusDTO(StatusComissao.PENDENTE, 1L, new BigDecimal("2000.00")),
                         new ResumoStatusDTO(StatusComissao.LIBERADA, 1L, new BigDecimal("150.00")),
-                        new ResumoStatusDTO(StatusComissao.PAGA, 2L, new BigDecimal("350.00"))
+                        new ResumoStatusDTO(StatusComissao.PAGA, 2L, new BigDecimal("350.00")),
+                        // Canceladas pelo financeiro: não podem entrar em nenhum card nem na tendência
+                        new ResumoStatusDTO(StatusComissao.CANCELADA, 3L, new BigDecimal("900.00"))
                 ));
         when(comissaoRepository.resumirPorStatus(
                 VENDEDOR, LocalDate.of(2026, 9, 1), LocalDate.of(2026, 9, 30), StatusParcela.CANCELADO))
                 .thenReturn(List.of(
-                        new ResumoStatusDTO(StatusComissao.PAGA, 2L, new BigDecimal("2000.00"))
+                        new ResumoStatusDTO(StatusComissao.PAGA, 2L, new BigDecimal("2000.00")),
+                        new ResumoStatusDTO(StatusComissao.CANCELADA, 1L, new BigDecimal("500.00"))
                 ));
         when(comissaoRepository.buscarComissoesPorStatusNoPeriodo(
                 eq(VENDEDOR), eq(FiltroStatusVenda.TODAS.getStatusComissoes()), any(), any(), eq(StatusParcela.CANCELADO)))
@@ -276,7 +322,8 @@ class HomeVendedorServiceTest {
         assertThat(resumo.pagamentosPendentes()).isEqualTo(1);
         assertThat(resumo.parcelasPagas()).isEqualTo(2);
         assertThat(resumo.totalParcelas()).isEqualTo(4);
-        // Comissão bruta inclui pendentes, liberadas e pagas: não diminui quando uma parcela é paga
+        // Comissão bruta inclui pendentes, liberadas e pagas (nunca as canceladas):
+        // não diminui quando uma parcela é paga
         assertThat(resumo.projecao()).isEqualByComparingTo("2500.00");
         assertThat(resumo.tendencia()).isEqualTo("+25%");
         assertThat(resumo.tendenciaVendas()).isEqualTo("+100%");

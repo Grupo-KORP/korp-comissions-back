@@ -2,9 +2,10 @@ package com.comissions.korp.service.financeiro;
 
 import com.comissions.korp.entity.Comissao;
 import com.comissions.korp.entity.ENUM.StatusComissao;
+import com.comissions.korp.config.PainelVendedorCache;
+import com.comissions.korp.repository.ComissaoRepository;
 import com.comissions.korp.repository.FinanceiroRepository;
 import com.comissions.korp.repository.ItemPedidoRepository;
-import com.comissions.korp.service.ComissaoRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -26,6 +27,8 @@ class ComissoesFinanceiroServiceTest {
     private ItemPedidoRepository itemPedidoRepository;
     @Mock
     private ComissaoRepository comissaoRepository;
+    @Mock
+    private PainelVendedorCache painelVendedorCache;
 
     private ComissoesFinanceiroService service;
 
@@ -34,7 +37,8 @@ class ComissoesFinanceiroServiceTest {
         service = new ComissoesFinanceiroService(
                 financeiroRepository,
                 itemPedidoRepository,
-                comissaoRepository
+                comissaoRepository,
+                painelVendedorCache
         );
     }
 

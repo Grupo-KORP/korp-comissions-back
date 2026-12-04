@@ -2,7 +2,9 @@ package com.comissions.korp.service.financeiro;
 
 import com.comissions.korp.DTO.HomeFinanceiroDTO.AgregadoMensalDTO;
 import com.comissions.korp.DTO.HomeFinanceiroDTO.EvolucaoVendasMesDTO;
+import com.comissions.korp.config.CacheConfig;
 import com.comissions.korp.repository.FinanceiroRepository;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,6 +29,7 @@ public class EvolucaoVendasService {
     }
 
     @Transactional(readOnly = true)
+    @Cacheable(cacheNames = CacheConfig.PAINEL_FINANCEIRO_EVOLUCAO, keyGenerator = CacheConfig.CHAVE_PAINEL_FINANCEIRO)
     public List<EvolucaoVendasMesDTO> buscarEvolucao(PeriodoFinanceiro periodo) {
         YearMonth primeiroMes = periodo.mesesAtras(QUANTIDADE_MESES - 1).referencia();
 
