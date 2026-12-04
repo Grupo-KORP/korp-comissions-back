@@ -123,6 +123,14 @@ public class UsuarioController {
         return ResponseEntity.ok(usuarioService.listarTodosVendedores(busca, pageable));
     }
 
+    @GetMapping("/financeiros")
+    @Operation(summary = "Listar usuários do financeiro", description = "Retorna usuários com perfil financeiro com paginação.")
+    public ResponseEntity<Page<ListarFinanceirosResponseDTO>> listarFinanceiros(
+            @RequestParam(required = false) String busca,
+            @PageableDefault(size = 5, sort = "nome") Pageable pageable) {
+        return ResponseEntity.ok(usuarioService.listarTodosFinanceiros(busca, pageable));
+    }
+
     /**
      * Trocar senha no primeiro acesso
      * POST /usuario/trocar-senha-primeiro-acesso

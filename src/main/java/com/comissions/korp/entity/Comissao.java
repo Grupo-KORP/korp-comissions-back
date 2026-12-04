@@ -26,6 +26,9 @@ public class Comissao {
     @Column(name = "data_pagamento")
     private LocalDate dataPagamento;
 
+    @Column(name = "nota_fiscal_vendedor", length = 100)
+    private String notaFiscalVendedor;
+
     @ManyToOne
     @JoinColumn(name = "fk_pedido", nullable = false)
     private Pedido pedido;
@@ -68,6 +71,14 @@ public class Comissao {
 
     public void setDataPagamento(LocalDate dataPagamento) {
         this.dataPagamento = dataPagamento;
+    }
+
+    public String getNotaFiscalVendedor() {
+        return notaFiscalVendedor;
+    }
+
+    public void setNotaFiscalVendedor(String notaFiscalVendedor) {
+        this.notaFiscalVendedor = notaFiscalVendedor;
     }
 
     public Pedido getPedido() {
