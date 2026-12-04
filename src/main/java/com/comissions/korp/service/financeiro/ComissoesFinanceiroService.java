@@ -38,10 +38,14 @@ public class ComissoesFinanceiroService {
     }
 
         @Transactional
-        public StatusComissao atualizarStatus(Integer idComissao, StatusComissao novoStatus) {
+        public StatusComissao atualizarStatus(Integer idComissao, StatusComissao novoStatus, String notaFiscalVendedor) {
                 Comissao comissao = comissaoRepository.findById(idComissao)
                                 .orElseThrow(() -> new RecursoNaoEncontrado("Comissão não encontrada com ID: " + idComissao));
                 comissao.setStatusComissao(novoStatus);
+                if (notaFiscalVendedor != null) {
+                        String notaNormalizada = notaFiscalVendedor.trim();
+                        comissao.setNotaFiscalVendedor(notaNormalizada.isEmpty() ? null : notaNormalizada);
+                }
                 return comissaoRepository.save(comissao).getStatusComissao();
         }
 
@@ -139,7 +143,8 @@ public class ComissoesFinanceiroService {
                 parcela.getNumeroParcela(),
                 parcela.getPagamento().getQuantidadeParcelas(),
                 parcela.getDataVencimento(),
-                comissao.getStatusComissao()
+                comissao.getStatusComissao(),
+                comissao.getNotaFiscalVendedor()
         );
     }
 }

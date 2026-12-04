@@ -16,6 +16,7 @@ public record ComissaoParcelaDTO(
         Integer numeroParcela,
         Integer totalParcelas,
         LocalDate dataVencimento,
-        StatusComissao status
+        StatusComissao status,
+        String notaFiscalVendedor
 ) {
 }
