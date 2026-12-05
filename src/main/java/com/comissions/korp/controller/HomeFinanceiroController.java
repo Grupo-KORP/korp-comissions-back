@@ -169,6 +169,7 @@ public class HomeFinanceiroController {
                         @PathVariable Integer idComissao,
                         @Valid @RequestBody AtualizarStatusComissaoRequestDTO request
         ) {
-                return ResponseEntity.ok(comissoesService.atualizarStatus(idComissao, request.status()));
+                return ResponseEntity.ok(comissoesService.atualizarStatus(
+                                idComissao, request.status(), request.notaFiscalVendedor()));
         }
 }

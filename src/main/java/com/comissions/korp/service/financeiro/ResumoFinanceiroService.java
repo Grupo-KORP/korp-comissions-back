@@ -3,9 +3,11 @@ package com.comissions.korp.service.financeiro;
 import com.comissions.korp.DTO.HomeFinanceiroDTO.AgregadoMensalDTO;
 import com.comissions.korp.DTO.HomeFinanceiroDTO.ResumoFinanceiroDTO;
 import com.comissions.korp.DTO.HomeFinanceiroDTO.TotalQuantidadeDTO;
+import com.comissions.korp.config.CacheConfig;
 import com.comissions.korp.entity.ENUM.StatusComissao;
 import com.comissions.korp.entity.ENUM.StatusParcela;
 import com.comissions.korp.repository.FinanceiroRepository;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,6 +30,7 @@ public class ResumoFinanceiroService {
     }
 
     @Transactional(readOnly = true)
+    @Cacheable(cacheNames = CacheConfig.PAINEL_FINANCEIRO_RESUMO, keyGenerator = CacheConfig.CHAVE_PAINEL_FINANCEIRO)
     public ResumoFinanceiroDTO buscarResumo(PeriodoFinanceiro periodo) {
         PeriodoFinanceiro anterior = periodo.mesesAtras(1);
 

@@ -38,7 +38,7 @@ public class DataInicializer implements ApplicationRunner {
         // Verifica se já existe usuário com mesmo email
         if (!usuarioRepository.existsByEmail("janderson@tndbrasil.com.br")) {
             UsuarioRequestDTO requestDTO = new UsuarioRequestDTO(
-                    null,"Janderson Mira","janderson@tndbrasil.com.br","","119950012322",2, BigDecimal.valueOf(0.0), false, true, null, null, null
+                    null,"Janderson Mira","janderson@tndbrasil.com.br","","119950012322",1, BigDecimal.valueOf(0.0), false, true, null, null, null
             );
 
             Optional<Role> role = roleRepository.findById(requestDTO.getRole());
