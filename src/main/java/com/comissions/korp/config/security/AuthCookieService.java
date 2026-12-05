@@ -25,6 +25,10 @@ public class AuthCookieService {
     @Value("${auth.cookie.same-site:Lax}")
     private String sameSite;
 
+    /** Domínio do cookie CSRF, ex.: ".tndbrasil.com.br". Vazio: só o próprio host da API. */
+    @Value("${auth.cookie.csrf-domain:}")
+    private String csrfDomain;
+
     public Optional<String> readToken(HttpServletRequest request) {
         if (request.getCookies() == null) {
             return Optional.empty();
@@ -60,12 +64,19 @@ public class AuthCookieService {
     }
 
     private ResponseCookie buildCsrfCookie(String value, long maxAgeMillis) {
-        return ResponseCookie.from("XSRF-TOKEN", value)
+        ResponseCookie.ResponseCookieBuilder cookie = ResponseCookie.from("XSRF-TOKEN", value)
                 .httpOnly(false)
-                .secure(secure)
-                .sameSite(sameSite)
                 .path("/")
-                .maxAge(Duration.ofMillis(maxAgeMillis))
-                .build();
+                .maxAge(Duration.ofMillis(maxAgeMillis));
+        configurarCookieCsrf(cookie);
+        return cookie.build();
+    }
+
+    /** Mesmos atributos para criar e apagar o cookie CSRF: com domínio diferente o navegador não o apagaria. */
+    void configurarCookieCsrf(ResponseCookie.ResponseCookieBuilder cookie) {
+        cookie.secure(secure).sameSite(sameSite);
+        if (!csrfDomain.isBlank()) {
+            cookie.domain(csrfDomain);
+        }
     }
 }

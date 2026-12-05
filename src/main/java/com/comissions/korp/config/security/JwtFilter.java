@@ -44,7 +44,7 @@ public class JwtFilter extends OncePerRequestFilter {
             String email = jwtService.extrairEmail(token);
 
             if (email != null && SecurityContextHolder.getContext().getAuthentication() == null) {
-                UserDetails userDetails = usuarioDetailsService.loadUserByUsername(email);
+                UserDetails userDetails = usuarioDetailsService.carregarUsuarioAtivo(email);
                 if (!jwtService.tokenValido(token, userDetails)) {
                     authCookieService.clearToken(response);
                     if (isAuthBootstrapRequest(request)) {

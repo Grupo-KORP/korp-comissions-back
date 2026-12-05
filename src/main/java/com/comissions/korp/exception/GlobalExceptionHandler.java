@@ -59,12 +59,12 @@ public class GlobalExceptionHandler {
     public ResponseEntity<Map<String, String>> handleRecursoNaoEncontrado(RecursoNaoEncontrado e) {
         Map<String, String> response = new HashMap<>();
         response.put("erro", e.getMessage());
+        response.put("message", e.getMessage());
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
     }
 
     @ExceptionHandler(UsuarioJaExistente.class)
     public ResponseEntity<Map<String, String>> handleUsuarioJaExistente(UsuarioJaExistente ex) {
-        System.out.println(ex.getMessage());
         return ResponseEntity
                 .status(HttpStatus.CONFLICT) // 409
                 .body(Map.of("message", ex.getMessage()));
@@ -72,7 +72,6 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(UsuarioInativoException.class)
     public ResponseEntity<Map<String, String>> handleUsuarioInativo(UsuarioInativoException ex) {
-        System.out.println(ex.getMessage());
         return ResponseEntity
                 .status(HttpStatus.FORBIDDEN)
                 .body(Map.of("message", ex.getMessage()));

@@ -3,32 +3,27 @@ package com.comissions.korp.DTO;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
+/** Dados do usuário para as telas. Senha e token de redefinição nunca saem da API. */
 public class UsuarioResponseDTO {
     private Integer idUsuario;
     private String nome;
     private String email;
-    private String senha;
     private String telefone;
     private java.math.BigDecimal percentualComissao;
     private Boolean primeiroAcesso;
     private Boolean ativo;
     private LocalDateTime dtCriacao;
-    private LocalDateTime expiracaoToken;
-    private String token;
 
 
-    public UsuarioResponseDTO(Integer idUsuario, String nome, String email, String senha, String telefone, BigDecimal percentualComissao, Boolean primeiroAcesso, Boolean ativo, LocalDateTime dtCriacao, LocalDateTime expiracaoToken, String token) {
+    public UsuarioResponseDTO(Integer idUsuario, String nome, String email, String telefone, BigDecimal percentualComissao, Boolean primeiroAcesso, Boolean ativo, LocalDateTime dtCriacao) {
         this.idUsuario = idUsuario;
         this.nome = nome;
         this.email = email;
-        this.senha = senha;
         this.telefone = telefone;
         this.percentualComissao = percentualComissao;
         this.primeiroAcesso = primeiroAcesso;
         this.ativo = ativo;
         this.dtCriacao = dtCriacao;
-        this.expiracaoToken = expiracaoToken;
-        this.token = token;
     }
 
     public UsuarioResponseDTO() {}
@@ -55,14 +50,6 @@ public class UsuarioResponseDTO {
 
     public void setEmail(String email) {
         this.email = email;
-    }
-
-    public String getSenha() {
-        return senha;
-    }
-
-    public void setSenha(String senha) {
-        this.senha = senha;
     }
 
     public String getTelefone() {
@@ -103,21 +90,5 @@ public class UsuarioResponseDTO {
 
     public void setDtCriacao(LocalDateTime dtCriacao) {
         this.dtCriacao = dtCriacao;
-    }
-
-    public LocalDateTime getExpiracaoToken() {
-        return expiracaoToken;
-    }
-
-    public void setExpiracaoToken(LocalDateTime expiracaoToken) {
-        this.expiracaoToken = expiracaoToken;
-    }
-
-    public String getToken() {
-        return token;
-    }
-
-    public void setToken(String token) {
-        this.token = token;
     }
 }

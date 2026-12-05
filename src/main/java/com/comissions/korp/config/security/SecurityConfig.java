@@ -12,13 +12,13 @@ import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
-import org.springframework.security.config.annotation.web.configurers.CsrfConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 
 @Configuration
 @EnableWebSecurity
@@ -38,6 +38,9 @@ public class SecurityConfig {
     @Autowired
     private JwtFilter jwtFilter;
 
+    @Autowired
+    private AuthCookieService authCookieService;
+
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
@@ -45,20 +48,25 @@ public class SecurityConfig {
                         .authenticationEntryPoint((req, res, e) ->
                                     res.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Não autorizado!")
                         )
+                        .accessDeniedHandler(restAccessDeniedHandler())
                 )
                 .cors(Customizer.withDefaults())
-                .csrf(CsrfConfigurer::spa)
+                .csrf(csrf -> csrf.spa().csrfTokenRepository(csrfTokenRepository()))
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(HttpMethod.POST, "/auth/login").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/usuario").hasAnyRole("FINAN", "ADMIN")
-                        .requestMatchers(HttpMethod.GET, "/api/usuario/{id}", "/api/usuario", "/api/usuario/vendedores", "/api/usuario/financeiros")
-                        .hasAnyRole("FINAN", "ADMIN")
-                        .requestMatchers(HttpMethod.PUT, "/api/usuario/**").hasAnyRole("FINAN", "ADMIN")
-                        .requestMatchers(HttpMethod.DELETE, "/api/usuario/**").hasAnyRole("FINAN", "ADMIN")
+                        // ── Público ──────────────────────────────────────────────────
+                        .requestMatchers("/api/auth/**", "/error").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/usuario/esqueci-senha").permitAll()
+                        .requestMatchers(HttpMethod.PATCH, "/api/usuario/troca-senha").permitAll()
                         .requestMatchers(ROUTE_PERMIT).permitAll()
-                        .requestMatchers("/financeiro/**").hasAnyRole("FINAN", "ADMIN")
+
+                        // ── Usuários e área do financeiro ────────────────────────────
+                        // Primeiro acesso: qualquer perfil logado troca a própria senha provisória.
+                        .requestMatchers(HttpMethod.POST, "/api/usuario/trocar-senha-primeiro-acesso").authenticated()
+                        .requestMatchers("/api/usuario/**").hasAnyRole("FINAN", "ADMIN")
+                        .requestMatchers("/api/financeiro/**").hasAnyRole("FINAN", "ADMIN")
+
                         .requestMatchers("/api/pedidos/rascunhos", "/api/pedidos/rascunhos/**").hasRole("VEND")
 
                         // ── Área do vendedor ─────────────────────────────────────────
@@ -73,14 +81,20 @@ public class SecurityConfig {
                         // Cadastros usados pelo vendedor: exigem login.
                         .requestMatchers("/api/cliente/**", "/api/distribuidor/**", "/api/contatos/**", "/api/produto/**").authenticated()
 
-                        // Descomente para proteger por role:
-                        // .requestMatchers("/financeiro/**").hasRole("FINAN")
-                        .anyRequest().permitAll()
+                        // Endpoint novo sem regra própria fica fechado para quem não está logado.
+                        .anyRequest().authenticated()
                 )
                 .authenticationProvider(authenticationProvider())
                 .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
+    }
+
+    /** Cookie XSRF-TOKEN legível pelo front; o domínio só é preenchido quando app e API ficam em subdomínios diferentes. */
+    private CookieCsrfTokenRepository csrfTokenRepository() {
+        CookieCsrfTokenRepository repository = CookieCsrfTokenRepository.withHttpOnlyFalse();
+        repository.setCookieCustomizer(authCookieService::configurarCookieCsrf);
+        return repository;
     }
 
     @Bean
@@ -104,7 +118,7 @@ public class SecurityConfig {
     public AccessDeniedHandler restAccessDeniedHandler() {
         return (request, response, accessDeniedException) -> {
             response.setStatus(HttpServletResponse.SC_FORBIDDEN); // 403
-            response.setContentType("application/json");
+            response.setContentType("application/json;charset=UTF-8");
             String json = """
                     {
                       "timestamp":"%s",

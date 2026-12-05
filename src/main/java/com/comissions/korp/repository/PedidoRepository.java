@@ -21,6 +21,7 @@ public interface PedidoRepository extends JpaRepository<Pedido, Integer> {
     @Query("""
         SELECT p.usuario.idUsuario, COUNT(p.usuario.idUsuario)
         FROM Pedido p
+        WHERE p.ativo = true
         GROUP BY p.usuario.idUsuario
     """)
     List<Object[]> contarPedidosPorVendedor();

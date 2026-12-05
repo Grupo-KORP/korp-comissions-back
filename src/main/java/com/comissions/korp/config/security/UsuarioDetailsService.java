@@ -23,9 +23,19 @@ public class UsuarioDetailsService implements UserDetailsService {
     @Override
     @Transactional
     public UserDetails loadUserByUsername(String email) throws UsernameNotFoundException {
-        Usuario usuario = usuarioRepository.findByEmail(email)
-                .orElseThrow(() -> new UsernameNotFoundException("Usuário não encontrado: " + email));
+        return criarDetalhes(usuarioRepository.findByEmail(email)
+                .orElseThrow(() -> new UsernameNotFoundException("Usuário não encontrado: " + email)));
+    }
 
+    /** Usado em cada requisição com JWT: um usuário desativado perde o acesso na hora, sem esperar o token expirar. */
+    @Transactional(readOnly = true)
+    public UserDetails carregarUsuarioAtivo(String email) throws UsernameNotFoundException {
+        return criarDetalhes(usuarioRepository.findByEmail(email)
+                .filter(usuario -> Boolean.TRUE.equals(usuario.getAtivo()))
+                .orElseThrow(() -> new UsernameNotFoundException("Usuário não encontrado ou inativo: " + email)));
+    }
+
+    private UserDetails criarDetalhes(Usuario usuario) {
         String role = usuario.getRoles() != null
                 ? "ROLE_" + usuario.getRoles().getRole().name()
                 : "ROLE_VEND";

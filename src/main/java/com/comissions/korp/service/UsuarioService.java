@@ -2,6 +2,7 @@ package com.comissions.korp.service;
 
 import com.comissions.korp.DTO.*;
 import com.comissions.korp.config.utils.SecurityUtils;
+import com.comissions.korp.entity.ENUM.Roles;
 import com.comissions.korp.entity.Role;
 import com.comissions.korp.entity.Usuario;
 import com.comissions.korp.exception.OperacaoNaoPermitida;
@@ -16,10 +17,12 @@ import jakarta.transaction.Transactional;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -28,6 +31,8 @@ import java.util.stream.Collectors;
 
 @Service
 public class UsuarioService {
+
+    private static final BigDecimal PERCENTUAL_MAXIMO = BigDecimal.valueOf(100);
 
     @Autowired
     private UsuarioRepository usuarioRepository;
@@ -71,6 +76,8 @@ public class UsuarioService {
         Optional<Role> role = roleRepository.findById(requestDTO.getRole());
         Role roleUsuario = role.orElseThrow(() ->
                 new RequisicaoInvalida("Perfil de usuário inválido."));
+        exigirAdminParaAlterarAdmin(roleUsuario);
+        validarPercentualComissao(requestDTO.getPercentualComissao());
 
         Usuario geradorDeSenha = new Usuario();
         String senhaAleatoria = geradorDeSenha.gerarSenha();
@@ -113,6 +120,8 @@ public class UsuarioService {
         Usuario usuarioExistente = usuarioRepository.findById(id)
                 .orElseThrow(() -> new RecursoNaoEncontrado("Usuário não encontrado com ID: " + id));
 
+        exigirAdminParaAlterarAdmin(usuarioExistente.getRoles());
+
         Boolean ativoSolicitado = requestDTO.ativoParaAtualizacao();
         if (Boolean.FALSE.equals(usuarioExistente.getAtivo()) && Boolean.TRUE.equals(ativoSolicitado)) {
             throw new OperacaoNaoPermitida("Não é permitido reativar um usuário inativo.");
@@ -134,10 +143,12 @@ public class UsuarioService {
 
         // Verifica conflito de telefone com OUTRO usuário
         if (requestDTO.getTelefone() != null &&
-                !usuarioExistente.getTelefone().equals(requestDTO.getTelefone()) &&
+                !requestDTO.getTelefone().equals(usuarioExistente.getTelefone()) &&
                 usuarioRepository.existsByTelefone(requestDTO.getTelefone())) {
             throw new UsuarioJaExistente("Já existe um usuário com este telefone: " + requestDTO.getTelefone());
         }
+
+        validarPercentualComissao(requestDTO.getPercentualComissao());
 
         if (requestDTO.getNome() != null) {
             usuarioExistente.setNome(requestDTO.getNome());
@@ -147,6 +158,10 @@ public class UsuarioService {
         }
         if (requestDTO.getTelefone() != null) {
             usuarioExistente.setTelefone(requestDTO.getTelefone());
+        }
+        // Vale para os próximos pedidos finalizados; comissões já geradas não mudam
+        if (requestDTO.getPercentualComissao() != null) {
+            usuarioExistente.setPercentualComissao(requestDTO.getPercentualComissao());
         }
         if (ativoSolicitado != null) {
             usuarioExistente.setAtivo(ativoSolicitado);
@@ -204,8 +219,9 @@ public class UsuarioService {
      */
     public void deletar(Integer id) {
         Usuario usuarioDeletar = buscarUsuarioPorId(id);
+        exigirAdminParaAlterarAdmin(usuarioDeletar.getRoles());
         if (usuarioDeletar.getAtivo() == false){
-             throw new OperacaoNaoPermitida("O usuário: "  + usuarioDeletar.getNome() + "já foi deletado!");
+             throw new OperacaoNaoPermitida("O usuário: "  + usuarioDeletar.getNome() + " já foi deletado!");
         }
         usuarioDeletar.setAtivo(false);
         usuarioRepository.save(usuarioDeletar);
@@ -244,10 +260,10 @@ public class UsuarioService {
     @Transactional
     public void trocaSenha(String token, UsuarioEsqueciSenhaRequestDTO password) {
         Usuario userFound = usuarioRepository.findUsuarioByToken(token);
-        LocalDateTime now = LocalDateTime.now();
 
-        if (now.isAfter(userFound.getExpiracaoToken())) {
-            throw new RuntimeException("Token invalido");
+        if (userFound == null || userFound.getExpiracaoToken() == null
+                || LocalDateTime.now().isAfter(userFound.getExpiracaoToken())) {
+            throw new RequisicaoInvalida("Link de redefinição inválido ou expirado. Solicite um novo.");
         }
 
         if (password.getNovaSenha().equals(password.getConfirmaSenha())) {
@@ -255,17 +271,30 @@ public class UsuarioService {
                 userFound.setSenha(encryptedPassword);
                 userFound.invalidarToken();
         } else {
-            throw new RuntimeException("As senhas não coincidem");
+            throw new RequisicaoInvalida("As senhas não coincidem.");
         }
     }
 
+
+    /** Só um ADMIN cadastra, edita ou desativa outro ADMIN. O financeiro cuida de vendedores e financeiros. */
+    private void exigirAdminParaAlterarAdmin(Role roleDoUsuario) {
+        if (roleDoUsuario != null && roleDoUsuario.getRole() == Roles.ADMIN
+                && !securityUtils.usuarioPossuiAlgumPerfil(Roles.ADMIN.name())) {
+            throw new AccessDeniedException("Somente um administrador pode alterar outro administrador.");
+        }
+    }
+
+    private void validarPercentualComissao(BigDecimal percentual) {
+        if (percentual != null && (percentual.signum() < 0 || percentual.compareTo(PERCENTUAL_MAXIMO) > 0)) {
+            throw new RequisicaoInvalida("O percentual de comissão deve estar entre 0 e 100.");
+        }
+    }
 
     /**
      * Converte UsuarioRequestDTO para Entity
      */
     private Usuario convertToEntity(UsuarioRequestDTO dto, Role role, String senha) {
         Usuario usuario = new Usuario();
-        usuario.setIdUsuario(dto.getIdUsuario());
         usuario.setNome(dto.getNome());
         usuario.setEmail(dto.getEmail());
         usuario.setSenha(senha);
@@ -290,14 +319,11 @@ public class UsuarioService {
                 usuario.getIdUsuario(),
                 usuario.getNome(),
                 usuario.getEmail(),
-                usuario.getSenha(),
                 usuario.getTelefone(),
                 usuario.getPercentualComissao(),
                 usuario.getPrimeiroAcesso(),
                 usuario.getAtivo(),
-                usuario.getDtCriacao(),
-                usuario.getExpiracaoToken(),
-                usuario.getToken()
+                usuario.getDtCriacao()
         );
     }
 
