@@ -12,7 +12,8 @@ final class TendenciaFormatter {
     /** Variação percentual com sinal, ex.: "+13,5%". */
     static String percentual(BigDecimal atual, BigDecimal anterior) {
         if (anterior == null || anterior.signum() == 0) {
-            return atual.signum() > 0 ? "+100%" : "0%";
+            // Sem base de comparação: mesmo rótulo do painel do vendedor
+            return atual.signum() > 0 ? "Novo" : "0%";
         }
 
         BigDecimal variacao = atual.subtract(anterior)

@@ -1,11 +1,13 @@
 package com.comissions.korp.controller;
 
+import com.comissions.korp.DTO.HomeFinanceiroDTO.DetalheComissoesPedidoDTO;
 import com.comissions.korp.DTO.HomeFinanceiroDTO.ComissoesPainelDTO;
 import com.comissions.korp.DTO.HomeFinanceiroDTO.AtualizarStatusComissaoRequestDTO;
 import com.comissions.korp.DTO.HomeFinanceiroDTO.EvolucaoVendasMesDTO;
 import com.comissions.korp.DTO.HomeFinanceiroDTO.PedidoRecenteDTO;
 import com.comissions.korp.DTO.HomeFinanceiroDTO.RankingVendedorDTO;
 import com.comissions.korp.DTO.HomeFinanceiroDTO.ResumoFinanceiroDTO;
+import com.comissions.korp.service.HomeVendedorService;
 import com.comissions.korp.service.financeiro.ComissoesFinanceiroService;
 import com.comissions.korp.service.financeiro.EvolucaoVendasService;
 import com.comissions.korp.service.financeiro.PedidosFinanceiroService;
@@ -46,19 +48,22 @@ public class HomeFinanceiroController {
     private final RankingVendedoresService rankingService;
     private final PedidosFinanceiroService pedidosService;
         private final ComissoesFinanceiroService comissoesService;
+    private final HomeVendedorService homeVendedorService;
 
     public HomeFinanceiroController(
             ResumoFinanceiroService resumoService,
             EvolucaoVendasService evolucaoService,
             RankingVendedoresService rankingService,
             PedidosFinanceiroService pedidosService,
-            ComissoesFinanceiroService comissoesService
+            ComissoesFinanceiroService comissoesService,
+            HomeVendedorService homeVendedorService
     ) {
         this.resumoService = resumoService;
         this.evolucaoService = evolucaoService;
         this.rankingService = rankingService;
         this.pedidosService = pedidosService;
         this.comissoesService = comissoesService;
+        this.homeVendedorService = homeVendedorService;
     }
 
     @GetMapping("/resumo")
@@ -149,13 +154,31 @@ public class HomeFinanceiroController {
     public ResponseEntity<ComissoesPainelDTO> buscarComissoes(
             @RequestParam(required = false) @Min(2000) @Max(2100) Integer ano,
             @RequestParam(required = false) @Min(1) @Max(12) Integer mes,
+            @RequestParam(required = false) @Min(1) @Max(31) Integer dia,
             @RequestParam(required = false) String busca,
                         @RequestParam(required = false) StatusComissao status,
                         @RequestParam(defaultValue = "0") @Min(0) Integer pagina,
                         @RequestParam(defaultValue = "10") @Min(1) @Max(100) Integer tamanho
     ) {
                 return ResponseEntity.ok(comissoesService.buscarPainel(
-                                PeriodoFinanceiro.de(ano, mes), busca, status, pagina, tamanho));
+                                PeriodoFinanceiro.de(ano, mes), dia, busca, status, pagina, tamanho));
+    }
+
+    @GetMapping("/comissoes/pedidos/{idPedido}")
+    @Operation(
+            summary = "Buscar detalhe do pedido com as comissões",
+            description = "Cliente, distribuidor, produtos, pagamento e todas as parcelas de comissão do pedido."
+    )
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Detalhe retornado com sucesso"),
+            @ApiResponse(responseCode = "401", description = "Usuário não autenticado"),
+            @ApiResponse(responseCode = "403", description = "Sem permissão"),
+            @ApiResponse(responseCode = "404", description = "Pedido não encontrado")
+    })
+    public ResponseEntity<DetalheComissoesPedidoDTO> buscarDetalheDoPedido(@PathVariable Integer idPedido) {
+        return ResponseEntity.ok(new DetalheComissoesPedidoDTO(
+                homeVendedorService.buscarDetalheVendaFinanceiro(idPedido),
+                comissoesService.buscarParcelasDoPedido(idPedido)));
     }
 
         @PatchMapping("/comissoes/{idComissao}/status")

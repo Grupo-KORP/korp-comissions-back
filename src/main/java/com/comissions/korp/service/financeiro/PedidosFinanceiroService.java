@@ -35,6 +35,7 @@ public class PedidosFinanceiroService {
     private static final String STATUS_EM_ANALISE = "Em Análise";
     private static final String STATUS_PAGO = "Pago";
     private static final String STATUS_PENDENTE = "Pendente";
+    private static final String STATUS_CANCELADO = "Cancelado";
 
     private final FinanceiroRepository financeiroRepository;
 
@@ -102,7 +103,7 @@ public class PedidosFinanceiroService {
         return pagamento.getMetodoPagamento() == MetodoPagamento.BOLETO ? "Boleto" : "À vista";
     }
 
-    /** EM_ANDAMENTO ainda não gerou pagamento; depois disso vale o status das parcelas não canceladas. */
+    /** EM_ANDAMENTO ainda não gerou pagamento; depois vale o status das parcelas não canceladas (todas canceladas: "Cancelado"). */
     private String descreverStatus(Pedido pedido, List<Parcela> parcelas) {
         if ("EM_ANDAMENTO".equalsIgnoreCase(pedido.getStatusPedido())) {
             return STATUS_EM_ANALISE;
@@ -110,6 +111,9 @@ public class PedidosFinanceiroService {
         List<Parcela> ativas = parcelas.stream()
                 .filter(parcela -> parcela.getStatusParcela() != StatusParcela.CANCELADO)
                 .toList();
+        if (ativas.isEmpty() && !parcelas.isEmpty()) {
+            return STATUS_CANCELADO;
+        }
         boolean quitado = !ativas.isEmpty()
                 && ativas.stream().allMatch(parcela -> parcela.getStatusParcela() == StatusParcela.PAGO);
         return quitado ? STATUS_PAGO : STATUS_PENDENTE;

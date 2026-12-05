@@ -29,6 +29,14 @@ public record PeriodoFinanceiro(YearMonth referencia) {
         return referencia.atEndOfMonth();
     }
 
+    /** Um dia do mês de referência (filtro por dia da tela de Comissões). */
+    public LocalDate dia(int dia) {
+        if (dia < 1 || dia > referencia.lengthOfMonth()) {
+            throw new IllegalArgumentException("Dia inválido: informe um valor entre 1 e " + referencia.lengthOfMonth() + ".");
+        }
+        return referencia.atDay(dia);
+    }
+
     public PeriodoFinanceiro mesesAtras(int quantidade) {
         return new PeriodoFinanceiro(referencia.minusMonths(quantidade));
     }

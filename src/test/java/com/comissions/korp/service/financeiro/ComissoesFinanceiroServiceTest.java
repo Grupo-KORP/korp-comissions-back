@@ -2,6 +2,7 @@ package com.comissions.korp.service.financeiro;
 
 import com.comissions.korp.entity.Comissao;
 import com.comissions.korp.entity.ENUM.StatusComissao;
+import com.comissions.korp.entity.Parcela;
 import com.comissions.korp.config.PainelVendedorCache;
 import com.comissions.korp.repository.ComissaoRepository;
 import com.comissions.korp.repository.FinanceiroRepository;
@@ -45,6 +46,7 @@ class ComissoesFinanceiroServiceTest {
     @Test
     void atualizarStatus_persisteNotaFiscalNormalizada() {
         Comissao comissao = new Comissao();
+        comissao.setParcela(new Parcela());
         when(comissaoRepository.findById(10)).thenReturn(Optional.of(comissao));
         when(comissaoRepository.save(comissao)).thenReturn(comissao);
 
@@ -59,6 +61,7 @@ class ComissoesFinanceiroServiceTest {
     @Test
     void atualizarStatus_notaOmitidaPreservaValorExistente() {
         Comissao comissao = new Comissao();
+        comissao.setParcela(new Parcela());
         comissao.setNotaFiscalVendedor("NF-ANTIGA");
         when(comissaoRepository.findById(10)).thenReturn(Optional.of(comissao));
         when(comissaoRepository.save(comissao)).thenReturn(comissao);
@@ -71,6 +74,7 @@ class ComissoesFinanceiroServiceTest {
     @Test
     void atualizarStatus_notaEmBrancoLimpaValorExistente() {
         Comissao comissao = new Comissao();
+        comissao.setParcela(new Parcela());
         comissao.setNotaFiscalVendedor("NF-ANTIGA");
         when(comissaoRepository.findById(10)).thenReturn(Optional.of(comissao));
         when(comissaoRepository.save(comissao)).thenReturn(comissao);

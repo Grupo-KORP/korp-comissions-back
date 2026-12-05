@@ -78,7 +78,7 @@ class ComissoesFinanceiroServiceTest {
     }
 
     private List<String> codigos(String busca) {
-        return service.buscarPainel(PeriodoFinanceiro.de(2026, 11), busca, null, 0, 10)
+        return service.buscarPainel(PeriodoFinanceiro.de(2026, 11), null, busca, null, 0, 10)
                 .pagamentosPeriodo().stream()
                 .map(ComissaoParcelaDTO::codigoPedido)
                 .toList();

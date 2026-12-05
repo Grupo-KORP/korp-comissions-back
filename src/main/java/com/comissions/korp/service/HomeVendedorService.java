@@ -265,8 +265,20 @@ public class HomeVendedorService {
                 .filter(p -> pertenceAoVendedor)
                 .orElseThrow(() -> new RecursoNaoEncontrado("Venda não encontrada com ID: " + idPedido));
 
+        return montarDetalheVenda(pedido, idVendedor);
+    }
+
+    /** Mesmo detalhe, sem conferir o dono: usado pelo financeiro, que vê os pedidos de todos os vendedores. */
+    @Transactional(readOnly = true)
+    public DetalheVendaDTO buscarDetalheVendaFinanceiro(Integer idPedido) {
+        Pedido pedido = pedidoPainelRepository.findByIdPedidoAndAtivoTrue(idPedido)
+                .orElseThrow(() -> new RecursoNaoEncontrado("Venda não encontrada com ID: " + idPedido));
+        return montarDetalheVenda(pedido, pedido.getUsuario().getIdUsuario());
+    }
+
+    private DetalheVendaDTO montarDetalheVenda(Pedido pedido, Integer idVendedor) {
         List<ItemPedido> itens = itemPedidoRepository.findByPedido(pedido);
-        List<Comissao> comissoes = comissaoRepository.buscarComissoesDosPedidos(List.of(idPedido), idVendedor);
+        List<Comissao> comissoes = comissaoRepository.buscarComissoesDosPedidos(List.of(pedido.getIdPedido()), idVendedor);
         return criarDetalheVenda(pedido, itens, comissoes);
     }
 

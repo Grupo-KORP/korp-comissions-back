@@ -6,6 +6,8 @@ import com.comissions.korp.DTO.HomeFinanceiroDTO.ComissoesPainelDTO;
 import com.comissions.korp.entity.Comissao;
 import com.comissions.korp.entity.ENUM.StatusComissao;
 import com.comissions.korp.entity.ENUM.StatusParcela;
+import com.comissions.korp.entity.Parcela;
+import com.comissions.korp.exception.OperacaoNaoPermitida;
 import com.comissions.korp.exception.RecursoNaoEncontrado;
 import com.comissions.korp.repository.FinanceiroRepository;
 import com.comissions.korp.repository.ItemPedidoRepository;
@@ -13,6 +15,7 @@ import com.comissions.korp.repository.ComissaoRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -48,7 +51,16 @@ public class ComissoesFinanceiroService {
 
                 Comissao comissao = comissaoRepository.findById(idComissao)
                                 .orElseThrow(() -> new RecursoNaoEncontrado("Comissão não encontrada com ID: " + idComissao));
+                if (comissao.getStatusComissao() == StatusComissao.CANCELADA && novoStatus != StatusComissao.CANCELADA) {
+                        throw new OperacaoNaoPermitida("Comissão cancelada não pode ser alterada.");
+                }
                 comissao.setStatusComissao(novoStatus);
+                atualizarParcelaDoPedido(comissao.getParcela(), novoStatus);
+                if (novoStatus != StatusComissao.PAGA) {
+                        comissao.setDataPagamento(null);
+                } else if (comissao.getDataPagamento() == null) {
+                        comissao.setDataPagamento(LocalDate.now());
+                }
                 if (notaFiscalVendedor != null) {
                         String notaNormalizada = notaFiscalVendedor.trim();
                         comissao.setNotaFiscalVendedor(notaNormalizada.isEmpty() ? null : notaNormalizada);
@@ -56,30 +68,40 @@ public class ComissoesFinanceiroService {
                 return comissaoRepository.save(comissao).getStatusComissao();
         }
 
+    /**
+     * O financeiro controla só as comissões, e a parcela do pedido acompanha: comissão paga quer dizer
+     * parcela paga, e comissão cancelada quer dizer parcela cancelada.
+     */
+    private void atualizarParcelaDoPedido(Parcela parcela, StatusComissao statusComissao) {
+        if (parcela.getStatusParcela() == StatusParcela.CANCELADO) {
+            return;
+        }
+        boolean paga = statusComissao == StatusComissao.PAGA;
+        if (!paga) {
+            parcela.setDataPagamento(null);
+        } else if (parcela.getDataPagamento() == null) {
+            parcela.setDataPagamento(LocalDate.now());
+        }
+        parcela.setStatusParcela(switch (statusComissao) {
+            case PAGA -> StatusParcela.PAGO;
+            case CANCELADA -> StatusParcela.CANCELADO;
+            default -> StatusParcela.PENDENTE;
+        });
+    }
+
     @Transactional(readOnly = true)
     public ComissoesPainelDTO buscarPainel(
             PeriodoFinanceiro periodo,
+            Integer dia,
             String busca,
             StatusComissao status,
             int pagina,
             int tamanho
     ) {
-        List<Comissao> comissoes = financeiroRepository.buscarComissoesDoPeriodo(
-                periodo.inicio(), periodo.fim(), StatusComissao.CANCELADA, StatusParcela.CANCELADO);
-        List<Integer> idsPedido = comissoes.stream()
-                .map(comissao -> comissao.getPedido().getIdPedido())
-                .distinct()
-                .toList();
-        Map<Integer, String> produtosPorPedido = idsPedido.isEmpty()
-                ? Map.of()
-                : itemPedidoRepository.buscarItensDosPedidos(idsPedido).stream()
-                        .collect(Collectors.groupingBy(
-                                item -> item.getPedido().getIdPedido(),
-                                Collectors.mapping(item -> item.getProduto().getNome(), Collectors.joining(", "))
-                        ));
-        List<ComissaoParcelaDTO> todas = comissoes.stream()
-                .map(comissao -> paraDTO(comissao, produtosPorPedido))
-                .toList();
+        LocalDate inicioPeriodo = dia == null ? periodo.inicio() : periodo.dia(dia);
+        LocalDate fimPeriodo = dia == null ? periodo.fim() : inicioPeriodo;
+        List<ComissaoParcelaDTO> todas = paraDTOs(financeiroRepository.buscarComissoesDoPeriodo(
+                inicioPeriodo, fimPeriodo, StatusComissao.CANCELADA, StatusParcela.CANCELADO));
 
         List<ComissaoParcelaDTO> filtradas = todas.stream()
                 .filter(linha -> status == null || linha.status() == status)
@@ -102,8 +124,17 @@ public class ComissoesFinanceiroService {
                 filtradas.size(),
                 totalPaginas,
                 pagamentosPagina,
-                todas.stream().limit(LIMITE_PROXIMAS_LIBERACOES).toList()
+                todas.stream()
+                        .filter(linha -> linha.status() == StatusComissao.PENDENTE)
+                        .limit(LIMITE_PROXIMAS_LIBERACOES)
+                        .toList()
         );
+    }
+
+    /** Todas as parcelas de comissão do pedido, de qualquer mês e status (modal de detalhe). */
+    @Transactional(readOnly = true)
+    public List<ComissaoParcelaDTO> buscarParcelasDoPedido(Integer idPedido) {
+        return paraDTOs(financeiroRepository.buscarComissoesDoPedido(idPedido));
     }
 
     private long contar(List<ComissaoParcelaDTO> linhas, StatusComissao status) {
@@ -142,6 +173,23 @@ public class ComissoesFinanceiroService {
 
     private boolean contem(String valor, String termo) {
         return valor != null && valor.toLowerCase(Locale.ROOT).contains(termo);
+    }
+
+    private List<ComissaoParcelaDTO> paraDTOs(List<Comissao> comissoes) {
+        List<Integer> idsPedido = comissoes.stream()
+                .map(comissao -> comissao.getPedido().getIdPedido())
+                .distinct()
+                .toList();
+        Map<Integer, String> produtosPorPedido = idsPedido.isEmpty()
+                ? Map.of()
+                : itemPedidoRepository.buscarItensDosPedidos(idsPedido).stream()
+                        .collect(Collectors.groupingBy(
+                                item -> item.getPedido().getIdPedido(),
+                                Collectors.mapping(item -> item.getProduto().getNome(), Collectors.joining(", "))
+                        ));
+        return comissoes.stream()
+                .map(comissao -> paraDTO(comissao, produtosPorPedido))
+                .toList();
     }
 
     private ComissaoParcelaDTO paraDTO(Comissao comissao, Map<Integer, String> produtosPorPedido) {

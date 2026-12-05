@@ -48,6 +48,21 @@ public interface FinanceiroRepository extends Repository<Pedido, Integer> {
                         @Param("parcelaCancelada") StatusParcela parcelaCancelada
         );
 
+    /** Todas as comissões de um pedido, em ordem de parcela (modal de detalhe do financeiro). */
+    @Query("""
+        SELECT c
+        FROM Comissao c
+        JOIN FETCH c.pedido p
+        JOIN FETCH c.usuario
+        JOIN FETCH p.cliente
+        JOIN FETCH c.parcela pa
+        JOIN FETCH pa.pagamento
+        WHERE p.idPedido = :idPedido
+          AND p.ativo = true
+        ORDER BY pa.numeroParcela ASC
+    """)
+    List<Comissao> buscarComissoesDoPedido(@Param("idPedido") Integer idPedido);
+
     /** Faturamento e quantidade de vendas por mês (cards, tendência e gráfico de evolução). */
     @Query("""
         SELECT new com.comissions.korp.DTO.HomeFinanceiroDTO.AgregadoMensalDTO(
